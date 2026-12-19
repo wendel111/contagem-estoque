@@ -18,6 +18,11 @@ body {
   -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain;
 }
 input, select, textarea, button { font: inherit; }
+/* Chips rolam com o dedo, sem barra de rolagem (aspecto de app) */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+/* Foco visível para teclado/leitor de tela */
+:focus-visible { outline: 3px solid #93b4fb; outline-offset: 2px; }
 input[type="number"] { -moz-appearance: textfield; }
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 .safe-t { padding-top: env(safe-area-inset-top); }

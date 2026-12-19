@@ -16,7 +16,7 @@ const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 
 export function Products() {
   const nav = useNavigate()
-  const { toast } = useUi()
+  const { toast, confirm } = useUi()
   const [sp, setSp] = useSearchParams()
   const products = useProducts()
   const sectors = useSectors()
@@ -45,7 +45,7 @@ export function Products() {
       title="Produtos"
       right={<>
         <Button variant="ghost" size="sm" onClick={() => { setBulk(!bulk); setSel([]) }} data-testid="bulk-toggle">{bulk ? 'Cancelar' : 'Selecionar'}</Button>
-        <button aria-label="Gerenciar setores" className="h-10 w-10 grid place-items-center rounded-full active:bg-slate-100" onClick={() => nav('/setores')}><Layers size={21} /></button>
+        <button aria-label="Gerenciar setores" className="h-11 w-11 grid place-items-center rounded-full active:bg-slate-100" onClick={() => nav('/setores')}><Layers size={21} /></button>
       </>}
       sub={
         <div className="px-4 pb-3 space-y-2">
@@ -53,20 +53,28 @@ export function Products() {
             <Search size={18} className="absolute left-3 top-3 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto em todos os setores" aria-label="Buscar produto" data-testid="product-search" className="w-full h-10 rounded-xl bg-slate-100 pl-10 pr-3 text-[15px] outline-none focus:ring-2 focus:ring-brand-200" />
           </div>
-          <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
             {[{ id: 'all', name: 'Todos' }, ...sectors.map((s) => ({ id: s.id, name: s.name }))].map((s) => (
-              <button key={s.id} onClick={() => set('setor', s.id === 'all' ? undefined : s.id)} className={cx('h-9 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap border', sector === s.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200')}>{s.name}</button>
+              <button key={s.id} onClick={() => set('setor', s.id === 'all' ? undefined : s.id)} className={cx('h-11 px-4 rounded-full text-sm font-semibold whitespace-nowrap border', sector === s.id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200')}>{s.name}</button>
             ))}
           </div>
         </div>
       }
     >
       <div className="flex gap-2 flex-wrap items-center text-sm">
-        <button className={cx('px-3 h-8 rounded-full font-semibold border', review ? 'bg-amber-100 border-amber-300 text-amber-800' : 'border-slate-200 text-slate-600 bg-white')} onClick={() => set('revisar', review ? undefined : '1')}>Para revisar ({products.filter((p) => p.active && !p.reviewed).length})</button>
-        <button className={cx('px-3 h-8 rounded-full font-semibold border', showInactive ? 'bg-slate-200 border-slate-300' : 'border-slate-200 text-slate-600 bg-white')} onClick={() => set('inativos', showInactive ? undefined : '1')}>Mostrar inativos</button>
+        <button className={cx('px-4 h-11 rounded-full font-semibold border', review ? 'bg-amber-100 border-amber-300 text-amber-800' : 'border-slate-200 text-slate-600 bg-white')} onClick={() => set('revisar', review ? undefined : '1')}>Para revisar ({products.filter((p) => p.active && !p.reviewed).length})</button>
+        <button className={cx('px-4 h-11 rounded-full font-semibold border', showInactive ? 'bg-slate-200 border-slate-300' : 'border-slate-200 text-slate-600 bg-white')} onClick={() => set('inativos', showInactive ? undefined : '1')}>Mostrar inativos</button>
         <span className="ml-auto text-slate-500">{list.length} itens</span>
       </div>
 
+      {review && list.length > 0 && (
+        <Card className="p-4 space-y-2 bg-amber-50 border-amber-200">
+          <p className="text-sm text-amber-900">Estes {list.length} produtos têm método <b>sugerido</b>. Ajuste os diferentes (use <b>Selecionar</b> para editar vários de uma vez) e confirme o resto aqui.</p>
+          <Button full variant="primary" onClick={async () => {
+            if (await confirm({ title: `Confirmar ${list.length} produtos?`, message: 'Eles passam a valer como revisados, com o método que está cadastrado hoje.', confirmLabel: 'Confirmar todos' })) { await patchProducts(list.map((p) => p.id), { reviewed: true }); toast('Produtos confirmados'); set('revisar') }
+          }} data-testid="review-all">Confirmar os {list.length} como estão</Button>
+        </Card>
+      )}
       {products.length === 0 && <Empty icon={<Package size={30} />} title="Nenhum produto" text="Importe um PDF ou adicione manualmente." action={<Button onClick={() => nav('/importar')}>Importar PDF</Button>} />}
 
       <Card className="divide-y divide-slate-100 overflow-hidden">
@@ -85,16 +93,16 @@ export function Products() {
                   <Chip tone="blue">{methodShort[p.method]}</Chip>
                   {!p.reviewed && <Chip tone="amber">Revisar</Chip>}
                   {!p.active && <Chip>Inativo</Chip>}
-                  {lc && <span className="text-xs text-slate-400">contado {fmtDate(lc.at)}</span>}
+                  {lc && <span className="text-xs text-slate-500">contado {fmtDate(lc.at)}</span>}
                 </div>
               </button>
               {!bulk && (
                 <>
-                  <button aria-label={p.favorite ? 'Remover favorito' : 'Favoritar'} className="h-10 w-9 grid place-items-center" onClick={() => patchProducts([p.id], { favorite: !p.favorite })}><Star size={19} className={p.favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} /></button>
+                  <button aria-label={p.favorite ? 'Remover favorito' : 'Favoritar'} className="h-11 w-11 grid place-items-center" onClick={() => patchProducts([p.id], { favorite: !p.favorite })}><Star size={19} className={p.favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} /></button>
                   {canReorder ? (
                     <div className="flex flex-col">
-                      <button aria-label="Mover para cima" disabled={i === 0} className="h-6 w-8 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveProduct(p.id, -1)}><ArrowUp size={16} /></button>
-                      <button aria-label="Mover para baixo" disabled={i === list.length - 1} className="h-6 w-8 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveProduct(p.id, 1)}><ArrowDown size={16} /></button>
+                      <button aria-label="Mover para cima" disabled={i === 0} className="h-[22px] w-11 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveProduct(p.id, -1)}><ArrowUp size={16} /></button>
+                      <button aria-label="Mover para baixo" disabled={i === list.length - 1} className="h-[22px] w-11 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveProduct(p.id, 1)}><ArrowDown size={16} /></button>
                     </div>
                   ) : <ChevronRight className="text-slate-300 mr-1" size={18} />}
                 </>
@@ -122,11 +130,16 @@ function BulkSheet({ open, onClose, ids, onDone }: { open: boolean; onClose: () 
   const [sector, setSector] = useState('')
   const [active, setActive] = useState('')
   const [tare, setTare] = useState<TareMode>('manual')
+  const [tareVal, setTareVal] = useState('')
   const apply = async () => {
     const patch: Partial<Product> = { reviewed: true }
     if (method) {
       Object.assign(patch, { method: method as Method, unit: method === 'unit' ? 'un' : 'kg', decimals: method === 'unit' ? 0 : 3 })
-      if (method === 'weight_tare') patch.tareMode = tare
+      if (method === 'weight_tare') {
+        patch.tareMode = tare
+        const t = parseNum(tareVal)
+        if (tare !== 'manual' && t) { patch.tare = toKg(t, 'g').toFixed(); patch.inputUnit = 'g' }
+      }
     }
     if (freq === 'sector') patch.freqDays = null
     else if (freq) patch.freqDays = Number(freq)
@@ -145,7 +158,10 @@ function BulkSheet({ open, onClose, ids, onDone }: { open: boolean; onClose: () 
         </select>
       </Field>
       {method === 'weight_tare' && (
-        <Field label="Tara"><select className={inputCls} value={tare} onChange={(e) => setTare(e.target.value as TareMode)}><option value="manual">Informada na contagem</option><option value="fixed">Tara fixa (defina em cada produto)</option><option value="container">Por recipiente × quantidade</option></select></Field>
+        <Field label="Tara"><select className={inputCls} value={tare} onChange={(e) => setTare(e.target.value as TareMode)}><option value="manual">Informada na contagem</option><option value="fixed">Tara fixa</option><option value="container">Por recipiente × quantidade (ex.: GN)</option></select></Field>
+      )}
+      {method === 'weight_tare' && tare !== 'manual' && (
+        <Field label="Tara em gramas" hint="Ex.: 320 para a cuba GN. Vale para todos os selecionados."><input className={inputCls} inputMode="decimal" value={tareVal} onChange={(e) => setTareVal(e.target.value)} data-testid="bulk-tare" aria-label="Tara em gramas" /></Field>
       )}
       {['unit_weight', 'combined', 'weight_tare'].includes(method) && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">Esse método precisa de pesos cadastrados (peso individual, embalagem ou tara fixa): complete em cada produto.</p>}
       <Field label="Frequência de contagem">
@@ -336,8 +352,8 @@ export function Sectors() {
               <p className="font-bold truncate">{s.name}</p>
               <p className="text-xs text-slate-500">{products.filter((p) => p.sectorId === s.id && p.active).length} produtos · {s.freqDays ? `a cada ${s.freqDays} dia${s.freqDays > 1 ? 's' : ''}` : 'sem frequência'}{!s.active && ' · inativo'}</p>
             </button>
-            <button aria-label="Subir" disabled={i === 0} className="h-10 w-9 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveSector(s.id, -1)}><ArrowUp size={18} /></button>
-            <button aria-label="Descer" disabled={i === sectors.length - 1} className="h-10 w-9 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveSector(s.id, 1)}><ArrowDown size={18} /></button>
+            <button aria-label="Subir" disabled={i === 0} className="h-11 w-11 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveSector(s.id, -1)}><ArrowUp size={18} /></button>
+            <button aria-label="Descer" disabled={i === sectors.length - 1} className="h-11 w-11 grid place-items-center text-slate-500 disabled:opacity-20" onClick={() => moveSector(s.id, 1)}><ArrowDown size={18} /></button>
           </div>
         ))}
       </Card>

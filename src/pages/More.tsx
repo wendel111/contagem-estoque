@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, ChevronRight, Download, FileText, FileUp, Layers, Search, Settings as SettingsIcon, ShieldCheck, Smartphone, Upload } from 'lucide-react'
+import { SpellCheck, Archive, ChevronRight, Download, FileText, FileUp, Layers, Search, Settings as SettingsIcon, ShieldCheck, Smartphone, Upload } from 'lucide-react'
 import { db } from '../db/db'
 import { saveSettings } from '../db/repo'
 import { exportBackup, inspectBackup, restoreBackup, restoreSnapshot, type BackupInfo } from '../db/backup'
@@ -26,6 +26,7 @@ export function More() {
       <Item to="/buscar" icon={<Search />} label="Buscar produto" sub="Em todos os setores" />
       <Item to="/consolidado" icon={<FileText />} label="Relatório consolidado" sub="Todos os setores em um PDF" />
       <Item to="/importar" icon={<FileUp />} label="Importar PDF" sub="Cadastrar setores e produtos" />
+      <Item to="/corrigir-nomes" icon={<SpellCheck />} label="Corrigir nomes" sub="Acentos e grafia dos produtos importados" />
       <Item to="/setores" icon={<Layers />} label="Setores e frequências" sub="Quando contar cada setor" />
       <Item to="/backup" icon={<Archive />} label="Backup e restauração" sub="Exportar e recuperar seus dados" />
       <Item to="/config" icon={<SettingsIcon />} label="Configurações" sub="Loja, responsável e alertas" />

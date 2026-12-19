@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, ClipboardCheck, FileUp, History, Package, PlayCircle, Sparkles, Store } from 'lucide-react'
+import { Archive, AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, ClipboardCheck, FileUp, History, Package, PlayCircle, Sparkles, Store } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { commitImport, saveSettings } from '../db/repo'
@@ -103,6 +103,16 @@ export default function Dashboard() {
           </Card>
         )
       })}
+
+      {finished.length > 0 && (!settings.lastBackupAt || now - settings.lastBackupAt > 7 * 86400000) && (
+        <Link to="/backup" className="block">
+          <Card className="p-3.5 flex items-center gap-3 border-brand-200 bg-brand-50/60" data-testid="backup-reminder">
+            <Archive className="text-brand-600 shrink-0" size={22} />
+            <p className="text-sm text-slate-800 flex-1">{settings.lastBackupAt ? 'Faz mais de 7 dias do último backup.' : 'Você ainda não fez backup.'} Se o navegador limpar os dados do site, as contagens se perdem. <b>Toque para salvar um backup.</b></p>
+            <ChevronRight className="text-slate-400" size={18} />
+          </Card>
+        </Link>
+      )}
 
       {toReview > 0 && (
         <Link to="/produtos?revisar=1" className="block">

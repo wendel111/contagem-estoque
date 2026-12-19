@@ -188,7 +188,7 @@ export function Compare() {
             <div className="divide-y divide-slate-100">
               {shown.map((r) => (
                 <div key={r.productId} data-testid="cmp-row" data-flag={r.flag} className={`grid grid-cols-[1fr_auto_auto_auto] gap-x-3 px-4 py-2.5 items-center text-sm ${r.flag === 'alert' ? 'bg-amber-50' : ''}`}>
-                  <span className="font-semibold min-w-0 truncate">{r.name}<span className="block text-xs font-normal text-slate-400">{r.sectorName}</span></span>
+                  <span className="font-semibold min-w-0 truncate">{r.name}<span className="block text-xs font-normal text-slate-500">{r.sectorName}</span></span>
                   <span className="text-right tabular-nums">{r.a != null ? fmt(r.a, dec(r)) : '—'}</span>
                   <span className="text-right tabular-nums">{r.b != null ? fmt(r.b, dec(r)) : '—'}</span>
                   <span className={`text-right tabular-nums font-bold ${r.flag === 'alert' ? 'text-amber-700' : 'text-slate-700'}`} data-testid="cmp-diff">

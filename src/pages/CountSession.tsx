@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertCircle, Check, CheckCircle2, ChevronDown, MessageSquare, Search, Star } from 'lucide-react'
 import { db } from '../db/db'
-import { finishSession, markDone, patchProducts, saveEntry } from '../db/repo'
+import { finishSession, markDone, patchProducts, saveEntry, saveSettings } from '../db/repo'
 import { useLastMap, useProducts, useSettings } from '../hooks'
 import { Button, Card, Chip, Page, Progress, Sheet, Field, inputCls, cx, useUi } from '../components/ui'
 import { calculate, cfgOf } from '../lib/calc'
@@ -27,8 +27,8 @@ function fieldsFor(e: Entry, raw: Record<string, string>): FieldDef[] {
   }
 }
 
-function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; active: boolean; revision: boolean; refText?: string; onOpen: () => void; onSaved: () => void }) {
-  const { entry, product, sessionId, active, revision, refText, onOpen, onSaved } = props
+function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; active: boolean; revision: boolean; refText?: string; onOpen: () => void; onSaved: () => void; onPrev: () => void; onSkip: () => void; canPrev: boolean }) {
+  const { entry, product, sessionId, active, revision, refText, onOpen, onSaved, onPrev, onSkip, canPrev } = props
   const { toast } = useUi()
   const [raw, setRaw] = useState<Record<string, string>>(entry.raw)
   const [note, setNote] = useState(entry.note ?? '')
@@ -49,6 +49,24 @@ function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; 
   const save = async () => {
     const out = await markDone(sessionId, { ...entry, raw, note: note || undefined }, revision)
     if (!out) return toast(calc.message ?? 'Confira os valores digitados.', 'err')
+    onSaved()
+  }
+  // "Está zerado": grava ZERO explícito (diferente de campo vazio = ainda não contado) e já avança.
+  const zero = async () => {
+    const z: Record<string, string> = { ...raw }
+    if (entry.method === 'unit' || entry.method === 'unit_weight') z.qty = '0'
+    else if (entry.method === 'weight') z.gross = '0'
+    else if (entry.method === 'combined') { z.packs = '0'; z.open = '0' }
+    else {
+      // peso com tara: bruto = tara  =>  líquido 0
+      if (entry.tareMode === 'container') { z.containers = z.containers || '1'; z.gross = '0'; z.tare = '0' }
+      else if (entry.tareMode === 'fixed' && z.tare) z.gross = z.tare
+      else { z.gross = '0'; z.tare = '0' }
+    }
+    setRaw(z)
+    const out = await markDone(sessionId, { ...entry, raw: z, note: note || undefined }, revision)
+    if (!out) return toast('Não foi possível registrar zero. Confira o cadastro do produto.', 'err')
+    toast(`${entry.productName}: zero registrado`)
     onSaved()
   }
   const onKey = (e: React.KeyboardEvent, i: number) => {
@@ -79,7 +97,7 @@ function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; 
           )}
         </div>
         {product && (
-          <button aria-label={product.favorite ? 'Remover dos favoritos' : 'Favoritar'} className="h-10 w-10 grid place-items-center rounded-full active:bg-slate-100" onClick={(e) => { e.stopPropagation(); void patchProducts([product.id], { favorite: !product.favorite }) }}>
+          <button aria-label={product.favorite ? 'Remover dos favoritos' : 'Favoritar'} className="h-11 w-11 grid place-items-center rounded-full active:bg-slate-100" onClick={(e) => { e.stopPropagation(); void patchProducts([product.id], { favorite: !product.favorite }) }}>
             <Star size={20} className={product.favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />
           </button>
         )}
@@ -88,7 +106,7 @@ function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; 
 
       {active && (
         <div ref={box} className="px-3 pb-3 space-y-3 anim-in">
-          {refText && <p className="text-sm text-slate-500 bg-slate-50 rounded-lg px-3 py-2">{refText} <span className="text-slate-400">(só referência — digite o valor atual)</span></p>}
+          {refText && <p className="text-sm text-slate-500 bg-slate-50 rounded-lg px-3 py-2">{refText} <span className="text-slate-500">(só referência — digite o valor atual)</span></p>}
           <div className="space-y-2.5">
             {fields.map((f, i) => (
               <label key={f.key} className="block">
@@ -101,7 +119,7 @@ function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; 
                     inputMode={f.int ? 'numeric' : 'decimal'}
                     enterKeyHint={calc.ok ? 'done' : 'next'}
                     autoComplete="off"
-                    placeholder="0"
+                    placeholder="digite"
                     readOnly={f.readOnly}
                     value={raw[f.key] ?? ''}
                     onChange={(e) => change(f.key, e.target.value)}
@@ -135,6 +153,12 @@ function EntryCard(props: { entry: Entry; product?: Product; sessionId: string; 
           <Button full size="lg" disabled={!calc.ok} onClick={save} data-testid="save-entry">
             <Check size={22} /> {entry.done ? 'Atualizar e próximo' : 'Salvar e próximo'}
           </Button>
+          {!calc.ok && <p className="text-xs text-slate-500 text-center -mt-1">Campo vazio = ainda não contado. Sem estoque? Toque em “Está zerado”.</p>}
+          <div className="grid grid-cols-3 gap-2">
+            <Button variant="outline" size="sm" className="!h-11" disabled={!canPrev} onClick={onPrev} data-testid="prev-entry">‹ Anterior</Button>
+            <Button variant="outline" size="sm" className="!h-11" onClick={zero} data-testid="zero-entry">Está zerado</Button>
+            <Button variant="outline" size="sm" className="!h-11" onClick={onSkip} data-testid="skip-entry">Pular ›</Button>
+          </div>
         </div>
       )}
     </Card>
@@ -202,11 +226,17 @@ export default function CountSession() {
     return `${s.referenceId && refSess ? 'Referência' : 'Anterior'}: ${fmt(e.result, e.decimals)} ${e.unit} · ${fmtShort(at)}`
   }
 
-  const goNext = (from: string) => {
+  const goPrev = (from: string) => {
+    const i = s.productIds.indexOf(from)
+    if (i > 0) setActive(s.productIds[i - 1])
+  }
+  const goNext = (from: string, skip = false) => {
     const order = s.productIds
     const start = order.indexOf(from)
     const rest = [...order.slice(start + 1), ...order.slice(0, start)]
+    // Pular: vai ao próximo item pendente sem apagar nada; o item pulado continua pendente.
     const nxt = rest.find((p) => !s.entries[p]?.done && visible.includes(p)) ?? rest.find((p) => !s.entries[p]?.done)
+    void skip
     if (nxt) setActive(nxt)
     else { setActive(null); toast('Tudo contado! Toque em Finalizar.') }
   }
@@ -214,6 +244,7 @@ export default function CountSession() {
   const finish = async () => {
     try {
       const fin = await finishSession(s.id, { responsible: resp.trim(), notes: notes.trim() || undefined })
+      if (resp.trim()) await saveSettings({ responsible: resp.trim() }) // lembra o nome para a próxima contagem
       toast(isRev ? 'Revisão registrada' : 'Contagem finalizada e salva')
       nav(`/historico/${fin.id}`, { replace: true })
     } catch (e: any) { toast(e.message, 'err') }
@@ -227,6 +258,7 @@ export default function CountSession() {
     else sectorGroups.push({ name: n, ids: [pid] })
   }
 
+  const jump = (name: string) => document.getElementById(`sec-${name}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   const chips: [typeof filter, string][] = [['all', 'Todos'], ['todo', `Pendentes (${total - done})`], ['done', `Contados (${done})`], ['fav', '★ Favoritos']]
 
   return (
@@ -243,9 +275,12 @@ export default function CountSession() {
             </div>
             <Progress value={pct} tone={done === total ? 'green' : 'blue'} />
           </div>
-          <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-0.5">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5">
             {chips.map(([k, l]) => (
-              <button key={k} onClick={() => setFilter(k)} className={cx('h-9 px-3.5 rounded-full text-sm font-semibold whitespace-nowrap border', filter === k ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200')}>{l}</button>
+              <button key={k} onClick={() => setFilter(k)} className={cx('h-11 px-4 rounded-full text-sm font-semibold whitespace-nowrap border', filter === k ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200')}>{l}</button>
+            ))}
+            {s.sectorNames.length > 1 && s.sectorNames.map((n) => (
+              <button key={n} onClick={() => jump(n)} className="h-11 px-4 rounded-full text-sm font-semibold whitespace-nowrap border border-brand-200 bg-brand-50 text-brand-700">↓ {n}</button>
             ))}
           </div>
           <div className="relative">
@@ -263,7 +298,7 @@ export default function CountSession() {
       {visible.length === 0 && <p className="text-center text-slate-500 py-10">Nenhum produto neste filtro.</p>}
       {sectorGroups.map((g) => (
         <section key={g.name} className="space-y-2.5">
-          {s.sectorNames.length > 1 && <h3 className="text-xs font-bold uppercase tracking-wide text-brand-700 pt-2">{g.name}</h3>}
+          {s.sectorNames.length > 1 && <h3 id={`sec-${g.name}`} className="scroll-mt-56 text-xs font-bold uppercase tracking-wide text-brand-700 pt-2">{g.name}</h3>}
           {g.ids.map((pid) => (
             <EntryCard
               key={pid}
@@ -275,6 +310,9 @@ export default function CountSession() {
               refText={refFor(pid)}
               onOpen={() => setActive(active === pid ? null : pid)}
               onSaved={() => goNext(pid)}
+              onSkip={() => goNext(pid, true)}
+              onPrev={() => goPrev(pid)}
+              canPrev={s.productIds.indexOf(pid) > 0}
             />
           ))}
         </section>

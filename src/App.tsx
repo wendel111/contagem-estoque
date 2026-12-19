@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { UiProvider } from './components/ui'
+import { UiProvider, useUi } from './components/ui'
 import { BottomNav } from './components/BottomNav'
 import Dashboard from './pages/Dashboard'
 import CountStart from './pages/CountStart'
@@ -8,12 +8,14 @@ import CountSession from './pages/CountSession'
 import { Compare, History, SessionDetail } from './pages/History'
 import { ProductForm, Products, Sectors } from './pages/Products'
 import ImportPage from './pages/Import'
+import FixNames from './pages/FixNames'
 import { Backup, Consolidated, More, SearchPage, Settings } from './pages/More'
 
 function Shell() {
   const { pathname } = useLocation()
   const hideNav = pathname.startsWith('/contagem/') || pathname === '/importar'
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  const { clearOldToasts } = useUi()
+  useEffect(() => { window.scrollTo(0, 0); clearOldToasts() }, [pathname, clearOldToasts])
   return (
     <>
       <Routes>
@@ -27,6 +29,7 @@ function Shell() {
         <Route path="/produtos/:id" element={<ProductForm />} />
         <Route path="/setores" element={<Sectors />} />
         <Route path="/importar" element={<ImportPage />} />
+        <Route path="/corrigir-nomes" element={<FixNames />} />
         <Route path="/mais" element={<More />} />
         <Route path="/buscar" element={<SearchPage />} />
         <Route path="/consolidado" element={<Consolidated />} />

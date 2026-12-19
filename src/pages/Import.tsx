@@ -130,7 +130,7 @@ export default function ImportPage() {
                   }} />
                   {it.status !== 'new' && <p className="text-xs text-slate-500 px-1.5"><Chip tone={statusInfo[it.status].tone} className="mr-1.5">{statusInfo[it.status].text}</Chip>{it.match && it.status !== 'dup_in_file' && <>≈ “{it.match}”</>}</p>}
                 </div>
-                <button aria-label={`Remover ${it.name}`} className="h-9 w-9 grid place-items-center rounded-full text-slate-400 active:bg-red-50 active:text-red-600" onClick={() => update(plan.map((x, i) => (i !== si ? x : { ...x, items: x.items.filter((_, j) => j !== ii) })))}><Trash2 size={17} /></button>
+                <button aria-label={`Remover ${it.name}`} className="h-11 w-11 grid place-items-center rounded-full text-slate-500 active:bg-red-50 active:text-red-600" onClick={() => update(plan.map((x, i) => (i !== si ? x : { ...x, items: x.items.filter((_, j) => j !== ii) })))}><Trash2 size={17} /></button>
               </div>
             ))}
             <button className="w-full flex items-center gap-2 px-4 py-3 text-brand-600 font-semibold text-sm" onClick={() => update(plan.map((x, i) => (i !== si ? x : { ...x, items: [...x.items, { key: uid(), name: '', include: true, status: 'new' }] })))}><Plus size={16} /> Adicionar item</button>

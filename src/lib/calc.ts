@@ -48,6 +48,10 @@ function field(raw: Record<string, string>, k: string, errors: Record<string, st
     errors[k] = /^-/.test(String(v).trim()) ? 'Não pode ser negativo' : 'Valor inválido'
     return null
   }
+  if (n.gt(1_000_000)) {
+    errors[k] = 'Valor muito grande'
+    return null
+  }
   return n
 }
 
@@ -86,6 +90,7 @@ export function calculate(cfg: CalcConfig, raw: Record<string, string>): CalcRes
         const t = field(raw, 'tare', errors, true, 'a tara do recipiente')
         const n = field(raw, 'containers', errors, true, 'a quantidade de recipientes')
         if (n && !n.isInteger()) errors.containers = 'Use número inteiro'
+        else if (n && n.lt(1)) errors.containers = 'Informe ao menos 1 recipiente'
         if (t && n && !errors.containers) tareTotal = w(t).mul(n)
       } else {
         const t = field(raw, 'tare', errors, true, 'a tara')

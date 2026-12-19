@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { fmt } from '../lib/num'
+import { Decimal, fmt } from '../lib/num'
+import { normName } from '../lib/ids'
 import { fmtDate, fmtDateTime, fmtTime } from '../lib/dates'
 import type { Entry, Product, Sector, Session, Settings } from '../lib/types'
 import type { LastCount } from '../db/repo'
@@ -153,6 +154,31 @@ export function buildConsolidatedPdf(args: { sectors: Sector[]; products: Produc
       }),
       columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: 34 }, 2: { halign: 'right', cellWidth: 24 }, 3: { halign: 'right', cellWidth: 20 }, 4: { halign: 'right', fontStyle: 'bold', cellWidth: 26 }, 5: { cellWidth: 'auto' } },
       didParseCell: (d) => { if (d.section === 'body' && d.row.raw && (d.row.raw as string[])[1] === 'Não contado' && d.column.index === 1) d.cell.styles.textColor = [148, 163, 184] },
+    })
+    y = lastY(doc) + 8
+  }
+  // Totais por produto: mesmo nome em 2+ setores e mesma unidade (ex.: CX 7 no Estoque Seco e na Frente de Loja).
+  // Cada setor continua separado acima; aqui só se soma o que está na mesma unidade. Útil para o pedido de compra.
+  const groups = new Map<string, { name: string; unit: string; dec: number; secs: string[]; total: Decimal }>()
+  for (const p of active) {
+    const l = last.get(p.id)
+    if (!l) continue
+    const key = normName(p.name) + '|' + l.entry.unit
+    const g = groups.get(key) ?? { name: p.name, unit: l.entry.unit, dec: l.entry.decimals, secs: [], total: new Decimal(0) }
+    g.secs.push(sectors.find((x) => x.id === p.sectorId)?.name ?? '')
+    g.total = g.total.plus(l.entry.result!)
+    g.dec = Math.max(g.dec, l.entry.decimals)
+    groups.set(key, g)
+  }
+  const multi = [...groups.values()].filter((g) => g.secs.length > 1).sort((a, b) => a.name.localeCompare(b.name))
+  if (multi.length) {
+    if (y > doc.internal.pageSize.getHeight() - 60) { doc.addPage(); y = 22 }
+    y = sectorHeading(doc, y, 'Totais por produto (somando setores)', 'contagens de datas diferentes')
+    autoTable(doc, {
+      ...tableStyle, startY: y,
+      head: [['Produto', 'Setores somados', 'Total', 'Un.']],
+      body: multi.map((g) => [s(g.name), s(g.secs.join(' + ')), fmt(g.total, g.dec), g.unit]),
+      columnStyles: { 0: { cellWidth: 55 }, 1: { cellWidth: 'auto', fontSize: 8 }, 2: { halign: 'right', fontStyle: 'bold', cellWidth: 26 }, 3: { cellWidth: 12 } },
     })
     y = lastY(doc) + 8
   }

@@ -159,3 +159,28 @@ describe('duplicados', () => {
     expect(similar('2LT SPRITE', '2LT SPRITE ZERO')).toBe(false)
   })
 })
+
+import { suggestName } from '../src/lib/names'
+describe('validações de borda', () => {
+  it('número gigante e zero recipientes', () => {
+    expect(calculate(cfg('unit', { decimals: 0 }), { qty: '99999999' }).errors.qty).toMatch(/grande/)
+    expect(calculate(cfg('weight_tare', { tareMode: 'container' }), { gross: '5', tare: '0,3', containers: '0' }).errors.containers).toMatch(/ao menos 1/)
+    expect(calculate(cfg('weight_tare', { tareMode: 'container' }), { gross: '5', tare: '0,3', containers: '1' }).result).toBe('4.7')
+  })
+  it('vírgula e ponto equivalentes', () => {
+    expect(calculate(cfg('weight'), { gross: '1,5' }).result).toBe(calculate(cfg('weight'), { gross: '1.5' }).result)
+  })
+})
+describe('correção de nomes', () => {
+  it('acentua só o que está errado', () => {
+    expect(suggestName('AÇUCAR C/ CANELA')).toBe('AÇÚCAR C/ CANELA')
+    expect(suggestName('AÇÚCAR C/ CANELA')).toBe('AÇÚCAR C/ CANELA')
+    expect(suggestName('ACUCAR C/ CANELA')).toBe('AÇÚCAR C/ CANELA')
+    expect(suggestName('MOLHO THAY SWEET CHILLI')).toBe('MOLHO THAI SWEET CHILLI')
+    expect(suggestName('BISCOFF BRUMBS')).toBe('BISCOFF CRUMBS')
+    expect(suggestName('AGUA COM GÁS')).toBe('ÁGUA COM GÁS')
+    expect(suggestName('AGUA SEM GAS')).toBe('ÁGUA SEM GÁS')
+    expect(suggestName('CX 7')).toBe('CX 7')
+    expect(suggestName('MUÇARELA')).toBe('MUÇARELA')
+  })
+})

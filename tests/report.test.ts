@@ -46,6 +46,19 @@ describe('PDF da contagem', () => {
   })
 })
 
+describe('PDF consolidado: totais entre setores', () => {
+  it('soma o mesmo produto/unidade de setores diferentes e mantém cada setor separado', async () => {
+    const mk = (id: string, name: string, order: number) => ({ id, name, order, freqDays: 7, active: true, createdAt: 0, updatedAt: 0 })
+    const p1 = { ...blankProduct('a', 0, 'CX 7'), id: 'p1' }, p2 = { ...blankProduct('b', 0, 'CX 7'), id: 'p2' }, p3 = { ...blankProduct('b', 1, 'OUTRO'), id: 'p3' }
+    const ent = (p: any, sec: string, q: string) => { const e = applyCalc({ ...newEntry(p, sec), raw: { qty: q }, done: true }); e.countedAt = 1; return { at: new Date('2026-03-10T10:00:00').getTime(), entry: e, sessionId: 's' } }
+    const last = new Map([['p1', ent(p1, 'Estoque Seco', '35')], ['p2', ent(p2, 'Frente de Loja', '12')], ['p3', ent(p3, 'Frente de Loja', '4')]])
+    const { txt } = await text(buildConsolidatedPdf({ sectors: [mk('a', 'Estoque Seco', 0), mk('b', 'Frente de Loja', 1)], products: [p1, p2, p3], last, settings: { storeName: 'L', responsible: '' } }))
+    expect(txt).toContain('TOTAIS POR PRODUTO')
+    expect(txt).toMatch(/CX 7\s+Estoque Seco \+ Frente de Loja\s+47\s+un/)
+    expect(txt).not.toMatch(/OUTRO\s+Frente de Loja/)
+  })
+})
+
 describe('PDF consolidado', () => {
   it('todos os setores com data de cada contagem e "Não contado"', async () => {
     const sess = mkSession(0)

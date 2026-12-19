@@ -20,7 +20,7 @@ export function Button({ variant = 'primary', size = 'md', full, className, ...p
     outline: 'border border-slate-300 text-slate-700 bg-white active:bg-slate-50 disabled:opacity-50',
     danger: 'bg-red-600 text-white active:bg-red-700 disabled:bg-slate-300',
   }[variant]
-  const s = { sm: 'h-9 px-3 text-sm rounded-lg', md: 'h-11 px-4 rounded-xl text-[15px]', lg: 'h-14 px-5 rounded-2xl text-lg' }[size]
+  const s = { sm: 'h-11 px-3.5 text-sm rounded-xl', md: 'h-11 px-4 rounded-xl text-[15px]', lg: 'h-14 px-5 rounded-2xl text-lg' }[size]
   return <button type="button" {...p} className={cx('inline-flex items-center justify-center gap-2 font-semibold transition select-none', v, s, full && 'w-full', className)} />
 }
 
@@ -43,7 +43,7 @@ export function Page({ title, back, right, children, sub, wide }: { title: strin
       <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-100 safe-t">
         <div className="flex items-center gap-2 px-3 h-14">
           {back && (
-            <button aria-label="Voltar" onClick={back} className="h-10 w-10 grid place-items-center rounded-full active:bg-slate-100 text-slate-700">
+            <button aria-label="Voltar" onClick={back} className="h-11 w-11 grid place-items-center rounded-full active:bg-slate-100 text-slate-700">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
           )}
@@ -71,7 +71,7 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
       <div className="relative w-full max-w-xl max-h-[92%] flex flex-col bg-white rounded-t-3xl anim-sheet safe-b">
         <div className="flex items-center px-5 pt-4 pb-2">
           <h2 className="text-lg font-bold flex-1">{title}</h2>
-          <button aria-label="Fechar" onClick={onClose} className="h-9 w-9 grid place-items-center rounded-full active:bg-slate-100"><X size={20} /></button>
+          <button aria-label="Fechar" onClick={onClose} className="h-11 w-11 grid place-items-center rounded-full active:bg-slate-100"><X size={20} /></button>
         </div>
         <div className="px-5 pb-4 overflow-y-auto space-y-4">{children}</div>
         {footer && <div className="px-5 pb-4 pt-2 border-t border-slate-100 space-y-2">{footer}</div>}
@@ -94,28 +94,32 @@ export const inputCls = 'w-full h-12 rounded-xl border border-slate-300 bg-white
 /* ---------- toast & confirm ---------- */
 interface Ctx {
   toast: (msg: string, tone?: 'ok' | 'err') => void
+  clearOldToasts: () => void
   confirm: (o: { title: string; message?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
 }
 const UiCtx = createContext<Ctx>(null as any)
 export const useUi = () => useContext(UiCtx)
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<{ id: number; msg: string; tone: string }[]>([])
+  const [toasts, setToasts] = useState<{ id: number; msg: string; tone: string; at: number }[]>([])
   const [dlg, setDlg] = useState<null | { title: string; message?: string; confirmLabel?: string; danger?: boolean; resolve: (v: boolean) => void }>(null)
   const n = useRef(0)
   const toast = useCallback((msg: string, tone: 'ok' | 'err' = 'ok') => {
     const id = ++n.current
-    setToasts((t) => [...t, { id, msg, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'err' ? 5000 : 2600)
+    setToasts((t) => [{ id, msg, tone, at: Date.now() }]) // um aviso por vez: o novo substitui o anterior
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'err' ? 5000 : 1900)
   }, [])
+  // Ao trocar de tela, some qualquer aviso com mais de 1,2 s (evita aviso 'preso' cobrindo a lista)
+  const clearOldToasts = useCallback(() => setToasts((t) => t.filter((x) => Date.now() - x.at < 1200)), [])
   const confirm = useCallback((o: any) => new Promise<boolean>((resolve) => setDlg({ ...o, resolve })), [])
   const close = (v: boolean) => { dlg?.resolve(v); setDlg(null) }
   return (
-    <UiCtx.Provider value={{ toast, confirm }}>
+    <UiCtx.Provider value={{ toast, confirm, clearOldToasts }}>
       {children}
-      <div className="fixed left-0 right-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 pointer-events-none" aria-live="polite">
+      {/* Avisos no TOPO: nunca cobrem a lista, o botão + nem a barra de baixo. Toque para dispensar. */}
+      <div className="fixed left-0 right-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+8px)] pointer-events-none" aria-live="polite" role="status">
         {toasts.map((t) => (
-          <div key={t.id} className={cx('anim-in max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg text-white', t.tone === 'err' ? 'bg-red-600' : 'bg-slate-800')}>{t.msg}</div>
+          <button key={t.id} onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} className={cx('anim-in text-left', t.tone === 'err' ? 'pointer-events-auto' : 'pointer-events-none', ' max-w-sm rounded-xl px-4 py-3 text-[15px] font-medium shadow-lg text-white', t.tone === 'err' ? 'bg-red-700' : 'bg-slate-800')}>{t.msg}</button>
         ))}
       </div>
       {dlg && (
